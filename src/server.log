@@ -1,0 +1,50 @@
+2026-11-24 18:31:36 [INFO] ============================================================
+2026-11-24 18:31:36 [INFO] TCP Chat Server started on 0.0.0.0:9999
+2026-11-24 18:31:36 [INFO] Waiting for connections… (Ctrl+C to stop)
+2026-11-24 18:31:36 [INFO] ============================================================
+2026-11-24 18:32:15 [INFO] ============================================================
+2026-11-24 18:32:15 [INFO] TCP Chat Server started on 0.0.0.0:9999
+2026-11-24 18:32:15 [INFO] Waiting for connections… (Ctrl+C to stop)
+2026-11-24 18:32:15 [INFO] ============================================================
+2026-11-24 18:33:36 [INFO] ============================================================
+2026-11-24 18:33:36 [INFO] TCP Chat Server started on 127.0.0.1:19999
+2026-11-24 18:33:36 [INFO] Waiting for connections… (Ctrl+C to stop)
+2026-11-24 18:33:36 [INFO] ============================================================
+2026-11-24 18:33:37 [INFO] New connection from 127.0.0.1:59230
+2026-11-24 18:33:37 [INFO] Active clients: 0
+2026-11-24 18:33:37 [INFO] User 'alice' registered from 127.0.0.1:59230
+2026-11-24 18:33:39 [INFO] New connection from 127.0.0.1:59234
+2026-11-24 18:33:39 [INFO] Active clients: 1
+2026-11-24 18:33:39 [INFO] User 'bob' registered from 127.0.0.1:59234
+2026-11-24 18:33:44 [INFO] New connection from 127.0.0.1:59245
+2026-11-24 18:33:44 [INFO] Active clients: 2
+2026-11-24 18:33:44 [INFO] User 'charlie' registered from 127.0.0.1:59245
+2026-11-24 18:33:50 [INFO] [GROUP] alice: Hello everyone!
+2026-11-24 18:33:57 [INFO] [PRIVATE] bob → charlie: Hey charlie!
+2026-11-24 18:34:03 [INFO] User 'bob' sent explicit leave.
+2026-11-24 18:34:03 [INFO] User 'bob' disconnected from 127.0.0.1:59234
+2026-11-24 18:35:36 [INFO] ============================================================
+2026-11-24 18:35:36 [INFO] TCP Chat Server started on 127.0.0.1:29999
+2026-11-24 18:35:36 [INFO] Waiting for connections… (Ctrl+C to stop)
+2026-11-24 18:35:36 [INFO] ============================================================
+2026-11-24 18:35:36 [INFO] New connection from 127.0.0.1:57900
+2026-11-24 18:35:36 [INFO] Active clients: 0
+2026-11-24 18:35:36 [INFO] User 'alice' registered from 127.0.0.1:57900
+2026-11-24 18:35:39 [INFO] New connection from 127.0.0.1:56053
+2026-11-24 18:35:39 [INFO] Active clients: 1
+2026-11-24 18:35:39 [INFO] User 'bob' registered from 127.0.0.1:56053
+2026-11-24 18:35:43 [INFO] New connection from 127.0.0.1:61832
+2026-11-24 18:35:43 [INFO] Active clients: 2
+2026-11-24 18:35:43 [INFO] User 'charlie' registered from 127.0.0.1:61832
+2026-11-24 18:35:50 [INFO] [GROUP] alice: Hello everyone!
+2026-11-24 18:35:56 [INFO] [PRIVATE] bob → charlie: Hey charlie!
+2026-11-24 18:36:03 [INFO] User 'bob' sent explicit leave.
+2026-11-24 18:36:03 [INFO] User 'bob' disconnected from 127.0.0.1:56053
+2026-11-24 18:36:05 [WARNING] Malformed JSON from 'charlie': NOT_VALID_JSON
+2026-11-24 18:36:08 [INFO] New connection from 127.0.0.1:62819
+2026-11-24 18:36:08 [INFO] Active clients: 2
+2026-11-24 18:36:08 [INFO] User 'dave' registered from 127.0.0.1:62819
+2026-11-24 18:36:10 [INFO] New connection from 127.0.0.1:62822
+2026-11-24 18:36:10 [INFO] Active clients: 3
+2026-11-24 18:36:12 [INFO] Client 127.0.0.1:62822 disconnected before sending username.
+2026-11-24 18:36:12 [WARNING] Connection reset by ('127.0.0.1', 57900) (user: alice) — RST received.

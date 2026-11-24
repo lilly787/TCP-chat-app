@@ -1,0 +1,44 @@
+# Git ignore file for TCP Chat Project
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+
+# Virtual environments
+venv/
+env/
+.venv/
+
+# Logs (keep structure, ignore generated logs)
+server.log
+*.log
+
+# Captured pcap files are intentionally tracked (put them in captures/)
+# but ignore OS junk
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Secrets and credentials — NEVER commit these
+.env
+*.env
+secrets.py
+credentials.json
+*.pem
+*.key
+
+# Test artifacts
+*.pcapng
+*.pcap
+
+# Windows
+ehthumbs.db
