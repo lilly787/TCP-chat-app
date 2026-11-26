@@ -338,11 +338,13 @@ See [`docs/cloud_deployment.md`](cloud_deployment.md) for the full step-by-step 
 | Item | Detail |
 |------|--------|
 | Cloud provider | Amazon Web Services (AWS) |
-| Service | EC2 t2.micro (Free Tier) |
-| OS | Ubuntu Server 22.04 LTS |
-| Region | us-east-1 (N. Virginia) |
-| Server port | TCP 9999 |
-| SSH port | TCP 22 (restricted to admin IP) |
+| Compute Service | EC2 Instance (`t3.micro` / Ubuntu Server) |
+| Instance ID | `i-04190e48c47581ac8` (`tcp-chat-server`) |
+| AWS Region | `eu-north-1` (Stockholm) |
+| Public IP Address | **`13.60.24.184`** |
+| Server Port | TCP `9999` (Custom TCP rule: `0.0.0.0/0`) |
+| SSH Port | TCP `22` (EC2 Instance Connect) |
+| Active Clients Tested | Alice (`105.117.2.199:24287`) and Bob (`105.117.2.199:27652`) |
 | TLS | Not used (academic demo; raw TCP shows framing clearly in Wireshark) |
 | Estimated cost | \$0.00 (within 12-month free tier) |
 | Credentials | Managed via environment variables; `.pem` key excluded from git |

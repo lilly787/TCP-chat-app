@@ -34,7 +34,7 @@ EC2 provides a virtual Linux server accessible from anywhere on the internet. Th
    > ⚠️ Port 22 must be **My IP only** — never 0.0.0.0/0 for SSH.
 
 4. Click **Launch Instance**. Wait ~1 minute for it to start.
-5. Note your **Public IPv4 address** (e.g. `54.123.45.67`)
+5. Note your **Public IPv4 address**: **`13.60.24.184`** (Instance ID: `i-04190e48c47581ac8`)
 
 ---
 
@@ -42,10 +42,10 @@ EC2 provides a virtual Linux server accessible from anywhere on the internet. Th
 
 ```powershell
 # Windows PowerShell — fix key permissions first
-icacls "C:\path\to\chat-key.pem" /inheritance:r /grant:r "$($env:USERNAME):(R)"
+icacls "C:\Users\Pc\Downloads\chat-key.pem" /inheritance:r /grant:r "$($env:USERNAME):(R)"
 
 # SSH into the server
-ssh -i "C:\path\to\chat-key.pem" ubuntu@54.123.45.67
+ssh -i "C:\Users\Pc\Downloads\chat-key.pem" ubuntu@13.60.24.184
 ```
 
 ---
