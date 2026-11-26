@@ -23,14 +23,11 @@ import socket
 import sys
 import time
 
-sys.path.insert(0, "..")
-sys.path.insert(0, ".")
+from pathlib import Path
+SRC_DIR = Path(__file__).resolve().parent.parent / "src"
+sys.path.insert(0, str(SRC_DIR))
 
-try:
-    import protocol as proto
-except ImportError:
-    sys.path.insert(0, "../src")
-    import protocol as proto
+import protocol as proto
 
 
 def recv_until(sock: socket.socket, expected_type: str, timeout: float = 5.0) -> dict | None:
