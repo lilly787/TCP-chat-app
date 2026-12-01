@@ -155,6 +155,7 @@ HTML_APP = """<!DOCTYPE html>
     let remoteCallAudio = null;
     let callPartner = null;
     let pendingOffer = null;
+    let pendingIceCandidates = [];
     const rtcConfig = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
     function startSession() {
       const val = document.getElementById("name-input").value.trim();
@@ -319,6 +320,7 @@ HTML_APP = """<!DOCTYPE html>
         setupPeerConnection(callPartner);
         localCallStream.getTracks().forEach(track => peerConnection.addTrack(track, localCallStream));
         await peerConnection.setRemoteDescription(new RTCSessionDescription(pendingOffer));
+        await flushIceCandidates();
         const answer = await peerConnection.createAnswer();
         await peerConnection.setLocalDescription(answer);
         ws.send(JSON.stringify({ type: "call-answer", to: callPartner, answer }));
@@ -326,14 +328,16 @@ HTML_APP = """<!DOCTYPE html>
       } catch (error) { closeCall(); alert("Could not answer call: " + error.message); }
     }
 
-    async function acceptCallAnswer(answer) { await peerConnection.setRemoteDescription(new RTCSessionDescription(answer)); showCallBar(`Call with ${callPartner}`); }
+    async function acceptCallAnswer(answer) { await peerConnection.setRemoteDescription(new RTCSessionDescription(answer)); await flushIceCandidates(); showCallBar(`Call with ${callPartner}`); }
     function setupPeerConnection(partner) {
       peerConnection = new RTCPeerConnection(rtcConfig);
+      pendingIceCandidates = [];
       peerConnection.onicecandidate = event => { if (event.candidate) ws.send(JSON.stringify({ type: "ice-candidate", to: partner, candidate: event.candidate })); };
       peerConnection.ontrack = event => { remoteCallAudio = new Audio(); remoteCallAudio.autoplay = true; remoteCallAudio.srcObject = event.streams[0]; remoteCallAudio.play().catch(() => {}); };
-      peerConnection.onconnectionstatechange = () => { if (["failed", "disconnected", "closed"].includes(peerConnection.connectionState)) closeCall("Call disconnected."); };
+      peerConnection.onconnectionstatechange = () => { if (["failed", "disconnected"].includes(peerConnection.connectionState)) closeCall("Call disconnected."); };
     }
-    async function addIceCandidate(candidate) { if (peerConnection && candidate) { try { await peerConnection.addIceCandidate(new RTCIceCandidate(candidate)); } catch (error) { console.warn(error); } } }
+    async function addIceCandidate(candidate) { if (!peerConnection || !candidate) return; if (!peerConnection.remoteDescription) { pendingIceCandidates.push(candidate); return; } try { await peerConnection.addIceCandidate(new RTCIceCandidate(candidate)); } catch (error) { console.warn(error); } }
+    async function flushIceCandidates() { while (pendingIceCandidates.length) { const candidate = pendingIceCandidates.shift(); try { await peerConnection.addIceCandidate(new RTCIceCandidate(candidate)); } catch (error) { console.warn(error); } } }
     function endCall() { if (callPartner && ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "call-end", to: callPartner })); closeCall(); }
     function closeCall(message) { if (peerConnection) { peerConnection.close(); peerConnection = null; } if (localCallStream) { localCallStream.getTracks().forEach(track => track.stop()); localCallStream = null; } if (remoteCallAudio) { remoteCallAudio.srcObject = null; remoteCallAudio = null; } callPartner = null; document.getElementById("call-bar").style.display = "none"; if (message) printSystem(message); }
     function showCallBar(message) { document.getElementById("call-status").textContent = message; document.getElementById("call-bar").style.display = "flex"; }
@@ -479,6 +483,11 @@ def handle_connection(conn: socket.socket, addr: tuple):
                 "Connection: close\r\n\r\n"
             ).encode("utf-8") + html_bytes
             conn.sendall(response)
+            conn.close()
+            return
+
+        if req_line.startswith("GET /favicon.ico "):
+            conn.sendall(b"HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n")
             conn.close()
             return
 
