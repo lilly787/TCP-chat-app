@@ -4,9 +4,9 @@ web_chat_server.py — Multi-User TCP Web Chat Server
 Veritas University Abuja — Department of Computer Science
 Data Communication and Networking (400 Level)
 
-TCP Architecture:
-- TCP (Port 9999): Reliable process-to-process text messaging, user management,
-  and WebSocket sessions (RFC 6455).
+Architecture:
+- TCP/WebSocket (Port 9999): Text chat, voice-note delivery, and call signalling.
+- WebRTC: Browser-to-browser live audio when a compatible peer-to-peer route is available.
 """
 
 import base64
@@ -51,6 +51,8 @@ HTML_APP = """<!DOCTYPE html>
     .btn { padding: 12px 20px; border-radius: 8px; font-weight: bold; cursor: pointer; border: none; transition: 0.15s; }
     .btn-primary { background: #0284c7; color: white; width: 100%; font-size: 16px; }
     .btn-primary:hover { background: #0369a1; }
+    .btn-secondary { background: #475569; color: white; }
+    .btn-danger { background: #dc2626; color: white; }
 
     /* Sidebar */
     #sidebar { width: 300px; background: #1e293b; border-right: 1px solid #334155; display: flex; flex-direction: column; }
@@ -64,6 +66,7 @@ HTML_APP = """<!DOCTYPE html>
     .user-list h3 { font-size: 11px; text-transform: uppercase; color: #64748b; margin-bottom: 10px; letter-spacing: 0.05em; }
     .user-item { padding: 10px 12px; border-radius: 8px; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between; font-size: 14px; color: #cbd5e1; background: #0f172a; border: 1px solid #334155; }
     .user-info { display: flex; align-items: center; gap: 8px; }
+    .call-btn { background: #059669; color: white; border: 0; border-radius: 6px; padding: 6px 9px; cursor: pointer; }
 
     /* Main Chat */
     #chat-main { flex: 1; display: flex; flex-direction: column; background: #0f172a; }
@@ -85,6 +88,10 @@ HTML_APP = """<!DOCTYPE html>
     #msg-input { flex: 1; padding: 12px 16px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: white; font-size: 15px; outline: none; }
     #msg-input:focus { border-color: #38bdf8; }
     #send-btn { padding: 12px 24px; background: #0284c7; color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; }
+    #voice-btn { padding: 12px 14px; background: #475569; color: white; border: 0; border-radius: 8px; font-weight: bold; cursor: pointer; }
+    #voice-btn.recording { background: #dc2626; }
+    .voice-note { display: block; width: 260px; margin-top: 5px; }
+    #call-bar { display: none; padding: 9px 18px; background: #064e3b; color: #d1fae5; font-size: 13px; justify-content: space-between; align-items: center; }
 
     @media (max-width: 680px) {
       #sidebar { display: none; }
@@ -129,9 +136,11 @@ HTML_APP = """<!DOCTYPE html>
     </div>
 
     <div id="messages-area"></div>
+    <div id="call-bar"><span id="call-status">Call active</span><button class="btn btn-danger" onclick="endCall()">End call</button></div>
 
     <form id="input-bar" onsubmit="postMessage(event)">
       <input type="text" id="msg-input" placeholder="Type a message..." autocomplete="off">
+      <button type="button" id="voice-btn" onclick="toggleVoiceNote()" title="Record voice note">&#127908;</button>
       <button type="submit" id="send-btn">Send</button>
     </form>
   </div>
@@ -139,6 +148,14 @@ HTML_APP = """<!DOCTYPE html>
   <script>
     let ws = null;
     let username = "";
+    let recorder = null;
+    let recordChunks = [];
+    let peerConnection = null;
+    let localCallStream = null;
+    let remoteCallAudio = null;
+    let callPartner = null;
+    let pendingOffer = null;
+    const rtcConfig = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
     function startSession() {
       const val = document.getElementById("name-input").value.trim();
       if (!val) return alert("Please enter your name");
@@ -193,6 +210,16 @@ HTML_APP = """<!DOCTYPE html>
         renderUsers(msg.users);
       } else if (msg.type === "error") {
         alert("Error: " + msg.body);
+      } else if (msg.type === "voice-note") {
+        printVoiceNote(msg.from, msg.audio, msg.from === username, msg.ts);
+      } else if (msg.type === "call-offer") {
+        incomingCall(msg.from, msg.offer);
+      } else if (msg.type === "call-answer") {
+        acceptCallAnswer(msg.answer);
+      } else if (msg.type === "ice-candidate") {
+        addIceCandidate(msg.candidate);
+      } else if (msg.type === "call-end") {
+        closeCall(`${msg.from} ended the call.`);
       }
     }
 
@@ -225,6 +252,92 @@ HTML_APP = """<!DOCTYPE html>
       area.scrollTop = area.scrollHeight;
     }
 
+    function printVoiceNote(from, audio, isMe, ts) {
+      const area = document.getElementById("messages-area");
+      const div = document.createElement("div");
+      div.className = `msg ${isMe ? 'msg-outgoing' : 'msg-incoming'}`;
+      const timeStr = new Date((ts || Date.now() / 1000) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      div.innerHTML = `${!isMe ? `<div class="msg-header">${escape(from)}</div>` : ''}<div>Voice note</div><audio class="voice-note" controls src="${audio}"></audio><div class="msg-time">${timeStr}</div>`;
+      area.appendChild(div);
+      area.scrollTop = area.scrollHeight;
+    }
+
+    async function toggleVoiceNote() {
+      const button = document.getElementById("voice-btn");
+      if (recorder && recorder.state === "recording") {
+        recorder.stop();
+        button.classList.remove("recording");
+        button.textContent = "🎙";
+        return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        alert("Voice notes require HTTPS (or localhost) and microphone access.");
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        recordChunks = [];
+        recorder = new MediaRecorder(stream);
+        recorder.ondataavailable = e => { if (e.data.size) recordChunks.push(e.data); };
+        recorder.onstop = async () => {
+          stream.getTracks().forEach(track => track.stop());
+          const blob = new Blob(recordChunks, { type: recorder.mimeType || "audio/webm" });
+          if (blob.size > 750000) { alert("Voice note is too large. Please record a shorter note."); return; }
+          const dataUrl = await new Promise(resolve => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.readAsDataURL(blob); });
+          if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "voice-note", audio: dataUrl }));
+        };
+        recorder.start();
+        button.classList.add("recording");
+        button.textContent = "Stop";
+      } catch (error) { alert("Microphone access was not available: " + error.message); }
+    }
+
+    async function startCall(callee) {
+      if (!navigator.mediaDevices?.getUserMedia) { alert("Calls require HTTPS (or localhost) and microphone access."); return; }
+      callPartner = callee;
+      try {
+        localCallStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        setupPeerConnection(callee);
+        localCallStream.getTracks().forEach(track => peerConnection.addTrack(track, localCallStream));
+        const offer = await peerConnection.createOffer();
+        await peerConnection.setLocalDescription(offer);
+        ws.send(JSON.stringify({ type: "call-offer", to: callee, offer }));
+        showCallBar(`Calling ${callee}...`);
+      } catch (error) { closeCall(); alert("Could not start call: " + error.message); }
+    }
+
+    function incomingCall(caller, offer) {
+      if (callPartner) { ws.send(JSON.stringify({ type: "call-end", to: caller })); return; }
+      if (confirm(`${caller} is calling you. Accept?`)) {
+        callPartner = caller; pendingOffer = offer; answerCall();
+      } else { ws.send(JSON.stringify({ type: "call-end", to: caller })); }
+    }
+
+    async function answerCall() {
+      try {
+        localCallStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        setupPeerConnection(callPartner);
+        localCallStream.getTracks().forEach(track => peerConnection.addTrack(track, localCallStream));
+        await peerConnection.setRemoteDescription(new RTCSessionDescription(pendingOffer));
+        const answer = await peerConnection.createAnswer();
+        await peerConnection.setLocalDescription(answer);
+        ws.send(JSON.stringify({ type: "call-answer", to: callPartner, answer }));
+        showCallBar(`Call with ${callPartner}`);
+      } catch (error) { closeCall(); alert("Could not answer call: " + error.message); }
+    }
+
+    async function acceptCallAnswer(answer) { await peerConnection.setRemoteDescription(new RTCSessionDescription(answer)); showCallBar(`Call with ${callPartner}`); }
+    function setupPeerConnection(partner) {
+      peerConnection = new RTCPeerConnection(rtcConfig);
+      peerConnection.onicecandidate = event => { if (event.candidate) ws.send(JSON.stringify({ type: "ice-candidate", to: partner, candidate: event.candidate })); };
+      peerConnection.ontrack = event => { remoteCallAudio = new Audio(); remoteCallAudio.autoplay = true; remoteCallAudio.srcObject = event.streams[0]; remoteCallAudio.play().catch(() => {}); };
+      peerConnection.onconnectionstatechange = () => { if (["failed", "disconnected", "closed"].includes(peerConnection.connectionState)) closeCall("Call disconnected."); };
+    }
+    async function addIceCandidate(candidate) { if (peerConnection && candidate) { try { await peerConnection.addIceCandidate(new RTCIceCandidate(candidate)); } catch (error) { console.warn(error); } } }
+    function endCall() { if (callPartner && ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "call-end", to: callPartner })); closeCall(); }
+    function closeCall(message) { if (peerConnection) { peerConnection.close(); peerConnection = null; } if (localCallStream) { localCallStream.getTracks().forEach(track => track.stop()); localCallStream = null; } if (remoteCallAudio) { remoteCallAudio.srcObject = null; remoteCallAudio = null; } callPartner = null; document.getElementById("call-bar").style.display = "none"; if (message) printSystem(message); }
+    function showCallBar(message) { document.getElementById("call-status").textContent = message; document.getElementById("call-bar").style.display = "flex"; }
+
     function printSystem(text) {
       const area = document.getElementById("messages-area");
       const div = document.createElement("div");
@@ -246,6 +359,7 @@ HTML_APP = """<!DOCTYPE html>
             <span class="status-dot"></span>
             <span style="${u === username ? 'color: #38bdf8; font-weight: bold;' : ''}">${escape(u)} ${u === username ? '(You)' : ''}</span>
           </div>
+          ${u !== username ? `<button class="call-btn" onclick="startCall('${escape(u)}')">Call</button>` : ''}
         `;
         box.appendChild(item);
       });
@@ -427,6 +541,13 @@ def handle_connection(conn: socket.socket, addr: tuple):
                         out = {"type": "chat", "from": username, "body": body, "ts": time.time()}
                         ws_broadcast(out)
 
+                elif msg_type == "voice-note" and username:
+                    audio = data.get("audio", "")
+                    if isinstance(audio, str) and audio.startswith("data:audio/") and len(audio) <= 1_000_000:
+                        ws_broadcast({"type": "voice-note", "from": username, "audio": audio, "ts": time.time()})
+                    else:
+                        ws_send(conn, {"type": "error", "body": "Invalid or oversized voice note."})
+
                 # Private Message
                 elif msg_type == "private" and username:
                     target = data.get("to", "").strip()
@@ -441,6 +562,17 @@ def handle_connection(conn: socket.socket, addr: tuple):
                             out = {"type": "private", "from": username, "to": target, "body": body, "ts": time.time()}
                             ws_send(target_sock, out)
                             ws_send(conn, out)
+
+                elif msg_type in ("call-offer", "call-answer", "ice-candidate", "call-end") and username:
+                    target = data.get("to", "").strip()
+                    if target:
+                        with clients_lock:
+                            target_sock = next((sock for sock, name in clients.items() if name == target), None)
+                        if target_sock:
+                            outbound = {"type": msg_type, "from": username, "to": target}
+                            for field in ("offer", "answer", "candidate"):
+                                if field in data: outbound[field] = data[field]
+                            ws_send(target_sock, outbound)
 
         else:
             conn.close()
