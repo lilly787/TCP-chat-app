@@ -283,9 +283,14 @@ HTML_APP = """<!DOCTYPE html>
         recorder.onstop = async () => {
           stream.getTracks().forEach(track => track.stop());
           const blob = new Blob(recordChunks, { type: recorder.mimeType || "audio/webm" });
-          if (blob.size > 750000) { alert("Voice note is too large. Please record a shorter note."); return; }
+          if (blob.size > 500000) { alert("Voice note is too large. Please record a shorter note (about 20 seconds or less)."); return; }
           const dataUrl = await new Promise(resolve => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.readAsDataURL(blob); });
-          if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "voice-note", audio: dataUrl }));
+          if (!ws || ws.readyState !== WebSocket.OPEN) { alert("Voice note was not sent because the chat connection is closed."); return; }
+          button.disabled = true;
+          button.textContent = "Sending...";
+          ws.send(JSON.stringify({ type: "voice-note", audio: dataUrl }));
+          button.disabled = false;
+          button.textContent = "🎙";
         };
         recorder.start();
         button.classList.add("recording");
@@ -413,27 +418,36 @@ def encode_ws_frame(text: str) -> bytes:
         header = struct.pack("!BBQ", 0x81, 127, length)
     return header + payload
 
+def recv_exact(conn: socket.socket, size: int) -> bytes | None:
+    """Read exactly size bytes, even when TCP splits a WebSocket frame."""
+    data = b""
+    while len(data) < size:
+        chunk = conn.recv(size - len(data))
+        if not chunk:
+            return None
+        data += chunk
+    return data
+
+
 def decode_ws_frame(conn: socket.socket) -> str | None:
     try:
-        head = conn.recv(2)
-        if not head or len(head) < 2: return None
+        head = recv_exact(conn, 2)
+        if head is None: return None
         if (head[0] & 0x0F) == 0x08: return None
         is_masked = (head[1] & 0x80) != 0
         length = head[1] & 0x7F
         if length == 126:
-            ext = conn.recv(2)
-            if len(ext) < 2: return None
+            ext = recv_exact(conn, 2)
+            if ext is None: return None
             length = struct.unpack("!H", ext)[0]
         elif length == 127:
-            ext = conn.recv(8)
-            if len(ext) < 8: return None
+            ext = recv_exact(conn, 8)
+            if ext is None: return None
             length = struct.unpack("!Q", ext)[0]
-        mask = conn.recv(4) if is_masked else b""
-        payload = b""
-        while len(payload) < length:
-            chunk = conn.recv(min(4096, length - len(payload)))
-            if not chunk: return None
-            payload += chunk
+        mask = recv_exact(conn, 4) if is_masked else b""
+        if mask is None: return None
+        payload = recv_exact(conn, length)
+        if payload is None: return None
         if is_masked:
             payload = bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
         return payload.decode("utf-8", errors="replace")
@@ -552,7 +566,7 @@ def handle_connection(conn: socket.socket, addr: tuple):
 
                 elif msg_type == "voice-note" and username:
                     audio = data.get("audio", "")
-                    if isinstance(audio, str) and audio.startswith("data:audio/") and len(audio) <= 1_000_000:
+                    if isinstance(audio, str) and audio.startswith("data:audio/") and len(audio) <= 700_000:
                         ws_broadcast({"type": "voice-note", "from": username, "audio": audio, "ts": time.time()})
                     else:
                         ws_send(conn, {"type": "error", "body": "Invalid or oversized voice note."})
