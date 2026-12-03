@@ -36,7 +36,7 @@ HTML_APP = """<!DOCTYPE html>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Veritas University — TCP Chat</title>
+  <title>pady_tcpchat</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { background: radial-gradient(circle at top right, #1e3a5f, #0b1220 46%); color: #f8fafc; display: flex; height: 100vh; overflow: hidden; }
@@ -119,7 +119,7 @@ HTML_APP = """<!DOCTYPE html>
   <!-- Login Modal -->
   <div id="login-overlay" class="overlay">
     <div class="card">
-      <h2>Veritas TCP Chat</h2>
+      <h2>pady_tcpchat</h2>
       <p>Data Communication & Networking (400L Practical)<br>Multi-user TCP text chat</p>
       <input type="text" id="name-input" placeholder="Enter your nickname..." autofocus maxlength="20">
       <button class="btn btn-primary" onclick="startSession()">Join Chat Room</button>
@@ -129,7 +129,7 @@ HTML_APP = """<!DOCTYPE html>
   <!-- Sidebar -->
   <div id="sidebar">
     <div class="sidebar-header">
-      <h1>Veritas TCP Chat</h1>
+      <h1>pady_tcpchat</h1>
       <div class="sub">400L Computer Science • AWS EC2</div>
       <div class="status-badge">
         <span class="status-dot"></span>
